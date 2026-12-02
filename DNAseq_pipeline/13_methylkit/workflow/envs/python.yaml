@@ -1,0 +1,16 @@
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pandas
+  - numpy
+  - matplotlib
+  - seaborn
+  - scikit-learn
+  - openpyxl
+  - scipy
+  - matplotlib-venn
+  - cairosvg   # overview page SVG -> PNG
+  - pip
+  - pip:
+      - conorm

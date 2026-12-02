@@ -1,0 +1,430 @@
+configfile: "config/config.yaml"
+
+import glob
+import re
+
+# Every results folder holds exactly one plot plus the tables that plot is built on (scripts NNa, NNb, ... in run
+# order). 01-11 = overview panels A-K (folder number = panel letter), 12 / 13 = expression heatmaps (whole gene / promoter), 14 = CpG staircase,
+# 00 = overview page (runs last). Snakemake orders the jobs by their inputs, not by number.
+
+DMR_NAMES = sorted(glob_wildcards(f"{config['dmr_dir']}/{{name}}_DMRs.txt").name)
+
+TILES = sorted({re.search(r"tiles(\d+bp)", n).group(1) for n in DMR_NAMES}, key=lambda t: int(t[:-2]))
+PLOT_TILES = [t for t in TILES if t in config.get("plot_tiles", TILES)]   # tile sizes that get figures
+SITES = sorted(glob.glob(f"{config['dmr_dir']}/*_sites.txt"))   # methylKit significant CpGs per comparison
+BEDGRAPHS = [f"{config['bedgraph_dir']}/{c}_pooled_mergedCpG.bedGraph" for c in "NAR"]   # all CpGs per condition
+DEG_FILES = [f"{config['deg']['dir']}/{f}" for f in config["deg"]["files"].values()]
+
+ANNOTATED = expand("results/07_dmr_region_bars/{name}_DMRs_annotated.tsv", name=DMR_NAMES)
+PAIRS = expand("results/03_dmr_tiles_genes/{name}_dmr_gene_pairs.tsv", name=DMR_NAMES)
+
+
+def names_for_tile(tile):
+    return [n for n in DMR_NAMES if f"tiles{tile}" in n]
+
+
+def pairs_for_tile(w):
+    return expand("results/03_dmr_tiles_genes/{name}_dmr_gene_pairs.tsv", name=names_for_tile(w.tiles))
+
+
+wildcard_constraints:
+    tiles=r"\d+bp",
+
+
+rule all:
+    input:
+        expand("results/00_plot_overview/overview_{tiles}.svg", tiles=PLOT_TILES),
+        "results/03_dmr_tiles_genes/dmr_gene_assignment.xlsx",
+        "results/09_venn_dmr_vs_deg/dmr_vs_deg.xlsx",
+        "results/14_staircase/promoter_dmr_deg_genes.xlsx",
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes.png",
+        expand("results/12_heatmap_whole_gene/heatmap_whole_gene_{tiles}.png", tiles=PLOT_TILES),
+        expand("results/13_heatmap_promoter/heatmap_promoter_{tiles}.png", tiles=PLOT_TILES),
+        "results/08_dmr_patterns_upset/pattern_summary.tsv",
+
+
+# 01 = panel A: gene length distribution of all genes (+ gene length table) -------------------------------------
+rule gene_length_all:
+    input:
+        gtf=config["annotation"],
+    output:
+        "results/01_gene_length_all/gene_lengths.tsv",
+        "results/01_gene_length_all/gene_length_distribution.png",
+        "results/01_gene_length_all/gene_length_distribution.svg",
+    params:
+        outdir="results/01_gene_length_all",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/01_gene_length_all.py"
+
+
+# 02 = panel B: promoter rules (+ promoter / gene body / exon regions) ------------------------------------------
+rule gene_regions:
+    input:
+        gtf=config["annotation"],
+        lengths="results/01_gene_length_all/gene_lengths.tsv",
+    output:
+        "results/02_promoter_rules/gene_regions.tsv",
+        "results/02_promoter_rules/promoter_summary.tsv",
+        "results/02_promoter_rules/promoters.bed",
+        "results/02_promoter_rules/genes.bed",
+        "results/02_promoter_rules/exons.bed",
+    params:
+        outdir="results/02_promoter_rules",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/02a_gene_regions.py"
+
+
+rule promoter_rules:
+    input:
+        summary="results/02_promoter_rules/promoter_summary.tsv",
+    output:
+        "results/02_promoter_rules/promoter_rules.png",
+        "results/02_promoter_rules/promoter_rules.svg",
+    params:
+        outdir="results/02_promoter_rules",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/02b_promoter_rules.py"
+
+
+# 03 = panel C: DMR tiles and the genes they belong to (+ DMR-gene pairs) ---------------------------------------
+rule dmr_gene_table:
+    input:
+        tsv=ANNOTATED,
+        regions=rules.gene_regions.output,
+    output:
+        xlsx="results/03_dmr_tiles_genes/dmr_gene_assignment.xlsx",
+        pairs=PAIRS,
+    params:
+        names=DMR_NAMES,
+        regions="results/02_promoter_rules",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/03a_dmr_gene_table.py"
+
+
+rule dmr_tiles_genes:
+    input:
+        tsv=ANNOTATED,
+        pairs=PAIRS,
+    output:
+        svg=expand("results/03_dmr_tiles_genes/dmr_tiles_genes_{tiles}.svg", tiles=PLOT_TILES),
+        png=expand("results/03_dmr_tiles_genes/dmr_tiles_genes_{tiles}.png", tiles=PLOT_TILES),
+        tsv="results/03_dmr_tiles_genes/dmr_tiles_genes.tsv",
+    params:
+        names=DMR_NAMES,
+        plot_tiles=PLOT_TILES,
+        outdir="results/03_dmr_tiles_genes",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/03b_dmr_tiles_genes.py"
+
+
+# 04 = panel D: genes per number of DMRs per gene ---------------------------------------------------------------
+rule dmrs_per_gene:
+    input:
+        pairs=pairs_for_tile,
+    output:
+        "results/04_dmrs_per_gene/dmrs_per_gene_{tiles}.png",
+        "results/04_dmrs_per_gene/dmrs_per_gene_{tiles}.svg",
+    params:
+        names=lambda w: names_for_tile(w.tiles),
+        outdir="results/04_dmrs_per_gene",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/04_dmrs_per_gene.py"
+
+
+# 05 = panel E: Venn of genes with DMRs between comparisons -----------------------------------------------------
+rule venn_dmr_genes:
+    input:
+        pairs=pairs_for_tile,
+    output:
+        "results/05_venn_dmr_genes/venn_dmr_genes_{tiles}.png",
+        "results/05_venn_dmr_genes/venn_dmr_genes_{tiles}.svg",
+    params:
+        names=lambda w: names_for_tile(w.tiles),
+        outdir="results/05_venn_dmr_genes",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/05_venn_dmr_genes.py"
+
+
+# 06 = panel F: gene length of all genes vs genes with DMRs -----------------------------------------------------
+rule gene_length_dmr:
+    input:
+        pairs=pairs_for_tile,
+        lengths="results/01_gene_length_all/gene_lengths.tsv",
+    output:
+        "results/06_gene_length_dmr/gene_length_dmr_{tiles}.png",
+        "results/06_gene_length_dmr/gene_length_dmr_{tiles}.svg",
+    params:
+        names=lambda w: names_for_tile(w.tiles),
+        outdir="results/06_gene_length_dmr",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/06_gene_length_dmr.py"
+
+
+# 07 = panel G: DMR genomic regions (+ region of every DMR) -----------------------------------------------------
+rule annotate_dmrs:
+    input:
+        dmr=f"{config['dmr_dir']}/{{name}}_DMRs.txt",
+        regions=rules.gene_regions.output,
+    output:
+        tsv="results/07_dmr_region_bars/{name}_DMRs_annotated.tsv",
+    params:
+        regions="results/02_promoter_rules",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/07a_annotate_dmrs.py"
+
+
+rule dmr_region_bars:
+    input:
+        tsv=ANNOTATED,
+    output:
+        png=expand("results/07_dmr_region_bars/dmr_region_bars_{tiles}.png", tiles=PLOT_TILES),
+        svg=expand("results/07_dmr_region_bars/dmr_region_bars_{tiles}.svg", tiles=PLOT_TILES),
+        tsv="results/07_dmr_region_bars/dmr_region_summary.tsv",
+    params:
+        names=DMR_NAMES,
+        plot_tiles=PLOT_TILES,
+        outdir="results/07_dmr_region_bars",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/07b_dmr_region_bars.py"
+
+
+# 08 = panel H: UpSet plot of DMR tiles (+ per-sample tile methylation, patterns, replicate check) --------------
+rule extract_tile_methylation:
+    input:
+        tsv=ANNOTATED,
+    output:
+        tsv="results/08_dmr_patterns_upset/tile_methylation_per_sample.tsv",
+    threads: 8
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/08a_extract_tile_methylation.py"
+
+
+rule dmr_patterns:
+    input:
+        annotated=ANNOTATED,
+        pairs=PAIRS,
+        meth="results/08_dmr_patterns_upset/tile_methylation_per_sample.tsv",
+    output:
+        "results/08_dmr_patterns_upset/pattern_summary.tsv",
+        expand("results/08_dmr_patterns_upset/{kind}_{tiles}.tsv", kind=["tile_patterns", "gene_patterns", "replicate_check"],
+               tiles=TILES),
+    params:
+        tiles=TILES,
+        outdir="results/08_dmr_patterns_upset",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/08b_dmr_patterns.py"
+
+
+rule dmr_patterns_upset:
+    input:
+        patterns="results/08_dmr_patterns_upset/tile_patterns_{tiles}.tsv",
+    output:
+        "results/08_dmr_patterns_upset/dmr_patterns_upset_{tiles}.png",
+        "results/08_dmr_patterns_upset/dmr_patterns_upset_{tiles}.svg",
+    params:
+        outdir="results/08_dmr_patterns_upset",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/08c_dmr_patterns_upset.py"
+
+
+# 09 = panel I: Venn genes with DMRs vs DEGs (+ DMR vs DEG tables) ----------------------------------------------
+rule dmr_vs_deg:
+    input:
+        pairs=PAIRS,
+        deg=DEG_FILES,
+    output:
+        xlsx="results/09_venn_dmr_vs_deg/dmr_vs_deg.xlsx",
+        tsv="results/09_venn_dmr_vs_deg/dmr_vs_deg_summary.tsv",
+    params:
+        names=DMR_NAMES,
+        outdir="results/09_venn_dmr_vs_deg",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/09a_dmr_vs_deg.py"
+
+
+rule venn_dmr_vs_deg:
+    input:
+        pairs=pairs_for_tile,
+        deg=DEG_FILES,
+    output:
+        "results/09_venn_dmr_vs_deg/venn_dmr_vs_deg_{tiles}.png",
+        "results/09_venn_dmr_vs_deg/venn_dmr_vs_deg_{tiles}.svg",
+    params:
+        names=lambda w: names_for_tile(w.tiles),
+        outdir="results/09_venn_dmr_vs_deg",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/09b_venn_dmr_vs_deg.py"
+
+
+# 10 = panel J: hyper- / hypomethylated gene-associated DMRs ----------------------------------------------------
+rule hyper_hypo:
+    input:
+        pairs=pairs_for_tile,
+    output:
+        "results/10_hyper_hypo/hyper_hypo_{tiles}.png",
+        "results/10_hyper_hypo/hyper_hypo_{tiles}.svg",
+    params:
+        names=lambda w: names_for_tile(w.tiles),
+        outdir="results/10_hyper_hypo",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/10_hyper_hypo.py"
+
+
+# 11 = panel K: methylation difference vs log2FC of DMR-DEG pairs -----------------------------------------------
+rule scatter_dmr_vs_deg:
+    input:
+        xlsx="results/09_venn_dmr_vs_deg/dmr_vs_deg.xlsx",
+        names=config["functional_annotation"]["swissprot"],
+    output:
+        "results/11_scatter_dmr_vs_deg/scatter_dmr_vs_deg_{tiles}.png",
+        "results/11_scatter_dmr_vs_deg/scatter_dmr_vs_deg_{tiles}.svg",
+    params:
+        outdir="results/11_scatter_dmr_vs_deg",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/11_scatter_dmr_vs_deg.py"
+
+
+# 12: expression heatmap of DMR + DEG genes, DMR anywhere in the gene --------------------------------------------
+rule heatmap_whole_gene:
+    input:
+        xlsx="results/09_venn_dmr_vs_deg/dmr_vs_deg.xlsx",
+        counts=config["expression"]["counts"],
+        names=config["functional_annotation"]["swissprot"],
+    output:
+        png="results/12_heatmap_whole_gene/heatmap_whole_gene_{tiles}.png",
+        svg="results/12_heatmap_whole_gene/heatmap_whole_gene_{tiles}.svg",
+        tsv="results/12_heatmap_whole_gene/heatmap_whole_gene_{tiles}_tmm.tsv",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/12_heatmap_whole_gene.py"
+
+
+# 13: expression heatmap of DMR + DEG genes, DMR in the promoter (+ quadrant in scatter K) ------------------------
+rule heatmap_promoter:
+    input:
+        xlsx="results/09_venn_dmr_vs_deg/dmr_vs_deg.xlsx",
+        counts=config["expression"]["counts"],
+        names=config["functional_annotation"]["swissprot"],
+    output:
+        png="results/13_heatmap_promoter/heatmap_promoter_{tiles}.png",
+        svg="results/13_heatmap_promoter/heatmap_promoter_{tiles}.svg",
+        tsv="results/13_heatmap_promoter/heatmap_promoter_{tiles}_tmm.tsv",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/13_heatmap_promoter.py"
+
+
+# 14: CpG staircase plots with expression (+ annotated promoter DMR + DEG genes, staircase targets, CpGs) -------
+rule promoter_deg_genes:
+    input:
+        xlsx="results/09_venn_dmr_vs_deg/dmr_vs_deg.xlsx",
+        annotation=list(config["functional_annotation"].values()),
+    output:
+        xlsx="results/14_staircase/promoter_dmr_deg_genes.xlsx",
+        targets="results/14_staircase/staircase_targets.tsv",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/14a_promoter_deg_genes.py"
+
+
+rule extract_cpgs:
+    input:
+        targets="results/14_staircase/staircase_targets.tsv",
+        sites=SITES,
+    output:
+        tsv="results/14_staircase/cpg_sites_targets.tsv",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/14b_extract_cpgs.py"
+
+
+rule extract_bedgraph_cpgs:
+    input:
+        targets="results/14_staircase/staircase_targets.tsv",
+        bedgraphs=BEDGRAPHS,
+    output:
+        tsv="results/14_staircase/cpg_all_targets.tsv",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/14c_extract_bedgraph_cpgs.py"
+
+
+rule cpg_staircase:
+    input:
+        targets="results/14_staircase/staircase_targets.tsv",
+        cpg="results/14_staircase/cpg_sites_targets.tsv",
+        cpg_all="results/14_staircase/cpg_all_targets.tsv",
+        counts=config["expression"]["counts"],
+    output:
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes.png",
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes.svg",
+        "results/14_staircase/tmm_tukey_inverse_promoter_genes.tsv",
+    params:
+        outdir="results/14_staircase",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/14d_cpg_staircase.py"
+
+
+# 00: overview page (runs last) - the panel SVGs of 01-11 on one A4 page per plotted tile size.
+# To add a panel, add its SVG here and to LAYOUT in 00_plot_overview.py.
+rule plot_overview:
+    input:
+        gene_length_all="results/01_gene_length_all/gene_length_distribution.svg",
+        promoter_rules="results/02_promoter_rules/promoter_rules.svg",
+        tiles_genes="results/03_dmr_tiles_genes/dmr_tiles_genes_{tiles}.svg",
+        genes_with_dmr="results/04_dmrs_per_gene/dmrs_per_gene_{tiles}.svg",
+        venn_dmr_genes="results/05_venn_dmr_genes/venn_dmr_genes_{tiles}.svg",
+        gene_length="results/06_gene_length_dmr/gene_length_dmr_{tiles}.svg",
+        region_bars="results/07_dmr_region_bars/dmr_region_bars_{tiles}.svg",
+        dmr_patterns="results/08_dmr_patterns_upset/dmr_patterns_upset_{tiles}.svg",
+        venn_dmr_deg="results/09_venn_dmr_vs_deg/venn_dmr_vs_deg_{tiles}.svg",
+        hyper_hypo="results/10_hyper_hypo/hyper_hypo_{tiles}.svg",
+        scatter_dmr_deg="results/11_scatter_dmr_vs_deg/scatter_dmr_vs_deg_{tiles}.svg",
+    output:
+        svg="results/00_plot_overview/overview_{tiles}.svg",
+        png="results/00_plot_overview/overview_{tiles}.png",
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/00_plot_overview.py"

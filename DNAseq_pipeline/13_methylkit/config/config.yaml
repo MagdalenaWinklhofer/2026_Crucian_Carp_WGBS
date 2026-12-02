@@ -1,0 +1,53 @@
+# methylKit pipeline configuration
+
+annotation: "annotation/carcar_annotation_v5.gtf"   # Sjannie, v5 (08.07.2024)
+dmr_dir: "data"                                     # methylKit DMR tables: <name>_DMRs.txt
+plot_tiles: ["300bp"]                               # tile sizes that get figures (tables: all tile sizes)
+
+# --- promoter definition (upstream of the gene start, strand-aware) ---------
+utr_feature: "five_prime_utr"     # a gene "has a UTR" if any transcript has this feature
+promoter:
+  with_utr_bp: 5000                # genes with a 5' UTR
+  without_utr_bp: 5000             # genes without a 5' UTR (same length; kept separate for the plot)
+
+# --- DMR region assignment ----------------------------------------------------
+# "majority": region with the largest overlap in bp (ties: promoter > exon > intron > intergenic)
+# "priority": promoter > exon > intron > intergenic (any overlap >= 1 bp)
+dmr_assignment: "majority"
+# a DMR is linked to a gene if >= this fraction of the DMR lies in the gene's promoter or body;
+# 0 = any overlap >= 1 bp (default). 0.5 = the DMR must lie mostly in that gene.
+gene_min_overlap_fraction: 0
+
+# --- DEGs (RNAseq_pipeline/11_identify_DEG) ----------------------------------
+# DEG = padj <= padj_threshold and |log2FC| >= log2(fold_threshold) (as in 11_identify_DEG.ipynb)
+# key = methylKit comparison prefix of the DMR files; all log2FC are "later vs earlier condition"
+deg:
+  dir: "../../RNAseq_pipeline/11_identify_DEG"
+  padj_threshold: 0.05
+  fold_threshold: 1.3
+  files:
+    AvsN: "comp_anoxia_normoxia.csv"          # log2(A/N)  = N to A
+    RvsN: "comp_reoxygenation_normoxia.csv"   # log2(R/N)  = N to R
+    RvsA: "comp_anoxia_reoxygenation.csv"     # log2(R/A)  = A to R (checked: corr -0.999 with A/N - R/N)
+
+# --- functional annotation of genes (paths relative to 13_methylkit) ----------
+# swissprot / go / go_terms: copied 2026-12-02 into reference/ (provenance: reference/README.md)
+functional_annotation:
+  swissprot: "reference/blastp_hits_swissprot_genes.txt"                  # gene_id, symbol, product
+  kegg: "../../RNAseq_pipeline/16_KEGG_annotation/user_ko_definition.txt"   # transcript, KO, definition
+  go: "reference/ccar2swissprotGO_long.txt"                          # gene_id, GO_id
+  go_terms: "reference/go_data.txt"                                # GO id, name, namespace
+  interpro: "../../RNAseq_pipeline/16_KEGG_annotation/ccar_annotation_v5.interproscan.tsv"
+
+# --- expression (heatmap, TMM bar plots) ---------------------------------------
+expression:
+  counts: "../../RNAseq_pipeline/9_create_GeneCountsMatrix/gene_matrix_count.csv"   # featureCounts matrix
+  min_total_counts: 50          # as in 8_/12_ notebooks
+
+# --- CpG staircase plots --------------------------------------------------------
+cpg_bedgraph_dir: "data/bedgraph"               # <sample>_mergedCpG.bedGraph per sample (cluster step 08a; step 08a here)
+tile_min_cpg_coverage: 3                        # min reads of a CpG to count for the per-sample tile methylation (08a)
+staircase_flank_bp: 0                          # extra bp shown left/right of the DMR tiles
+bedgraph_dir: "data"                           # <N|A|R>_pooled_mergedCpG.bedGraph: all CpGs per condition (pooled)
+staircase_min_coverage: 10                     # min reads per condition for a non-significant CpG to be drawn
+staircase_nonsig_alpha: 0.2                    # transparency of the non-significant CpGs (background shadow)
