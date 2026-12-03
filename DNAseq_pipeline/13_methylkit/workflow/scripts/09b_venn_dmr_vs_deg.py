@@ -16,7 +16,7 @@ pairs = load_pairs(snakemake.input.pairs, snakemake.params.names)  # noqa: F821
 degs = {c: set(d.index[d.is_DEG]) for c, d in load_degs(snakemake.config["deg"]).items()}  # noqa: F821
 comps = [c for c in ps.COMPARISON_LABELS if c in pairs]
 
-ps.apply()
+ps.apply(panel=True)
 # 7.3 x 4.3 cm: rows = all gene-associated DMRs / promoter DMRs, columns = comparison;
 # no set labels on the circles, the colours are explained once in the legend
 fig, axes = plt.subplots(2, len(comps), figsize=ps.cm(7.3, 4.3), layout="constrained")

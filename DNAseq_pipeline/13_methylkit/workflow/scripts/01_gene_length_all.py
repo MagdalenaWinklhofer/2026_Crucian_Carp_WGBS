@@ -37,10 +37,10 @@ res = res.merge(longest[["gene_id", "len", "mrna_len", "cds_len"]].rename(
 res.to_csv(OUTDIR / "gene_lengths.tsv", sep="\t", index=False)
 
 # ---------------------------------------------------------------- plot (4 x 4 cm): histogram of log10 gene length
-ps.apply()
+ps.apply(panel=True)
 logL = np.log10(res.gene_length)
 fig, ax = plt.subplots(figsize=ps.cm(4, 4.35))
-ax.hist(logL, bins=40, density=True, color=ps.LIGHT, edgecolor="white", linewidth=0.2)
+ax.hist(logL, bins=40, density=True, color=ps.LIGHT, linewidth=0)
 ax.axvline(np.median(logL), ymax=0.75, color="grey", ls=":", lw=0.8)   # stops below the median text
 ax.text(0.5, 0.97, f"median {np.median(res.gene_length) / 1000:.1f} kb", ha="center", va="top", size=8,
         transform=ax.transAxes)

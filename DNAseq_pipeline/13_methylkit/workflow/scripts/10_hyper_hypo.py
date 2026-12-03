@@ -20,7 +20,7 @@ status = {c: pairs[c].groupby("gene_id").direction.agg(lambda d: "both" if d.nun
           for c in COMPS}
 counts = {s: [int((status[c] == s).sum()) for c in COMPS] for s in ["hyper", "hypo", "both"]}
 
-ps.apply()
+ps.apply(panel=True)
 fig, ax = plt.subplots(figsize=ps.cm(4.6, 4), layout="constrained")
 x, w = np.arange(len(COMPS)), 0.28
 for k, (st, col) in enumerate([("hyper", ps.LIGHT), ("hypo", ps.MID), ("both", ps.PALE)]):

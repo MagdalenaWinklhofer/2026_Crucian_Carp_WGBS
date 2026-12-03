@@ -18,7 +18,7 @@ OUTDIR.mkdir(parents=True, exist_ok=True)
 comps = list(ps.COMPARISON_LABELS)
 NAMES_SP = eu.gene_names(snakemake.config["functional_annotation"]["swissprot"])  # noqa: F821   gene symbols
 REL_STYLE = [("intron", ps.LIGHT, "o"), ("exon", ps.MID, "s"), ("promoter", ps.DARK, "D")]
-ps.apply()
+ps.apply(panel=True)
 # Scatter: meth.diff vs log2FC of the DMR-DEG pairs
 fig, axes = plt.subplots(1, len(comps), figsize=ps.cm(8.5, 4), sharey=True, sharex=True)
 axes = list(np.atleast_1d(axes))
@@ -58,9 +58,9 @@ for ax, items in by_ax.items():
     for ty, tx, ha, lab, pts in items:
         for k, p in enumerate(pts):
             ax.annotate(lab if k == 0 else "", xy=p, xycoords="data", xytext=(tx, min(max(ty, 0.04), 0.96)),
-                        textcoords="axes fraction", size=3, color="grey", ha=ha, va="center", zorder=4,
+                        textcoords="axes fraction", size=3, color="dimgrey", ha=ha, va="center", zorder=4,
                         bbox=dict(fc="white", ec="none", pad=0.2),
-                        arrowprops=dict(arrowstyle="-", lw=0.3, color="grey", shrinkA=0, shrinkB=1.5))
+                        arrowprops=dict(arrowstyle="-", lw=0.3, color="dimgrey", shrinkA=0, shrinkB=1.5))
 # legend always lists all three region types, also when one of them has no point in the first panel
 h = [plt.Line2D([], [], ls="", marker=mk, markersize=4, markerfacecolor=col, markeredgecolor="k",
                 markeredgewidth=0.2) for _, col, mk in REL_STYLE]

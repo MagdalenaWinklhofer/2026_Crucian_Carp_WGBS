@@ -19,15 +19,15 @@ pairs = load_pairs(snakemake.input.pairs, snakemake.params.names)  # noqa: F821
 lengths = pd.read_csv(snakemake.input.lengths, sep="\t").set_index("gene_id").gene_length  # noqa: F821
 dmr_genes = sorted(set().union(*(set(p.gene_id) for p in pairs.values())))
 
-ps.apply()
-fig, ax = plt.subplots(figsize=ps.cm(6.1, 4.35))
+ps.apply(panel=True)
+fig, ax = plt.subplots(figsize=ps.cm(5.8, 4.35))
 all_log = np.log10(lengths.dropna())
 dmr_log = np.log10(lengths.reindex(dmr_genes).dropna())
 bins = np.linspace(all_log.min(), all_log.max(), 41)
 ax.hist(all_log, bins=bins, weights=np.full(len(all_log), 100 / len(all_log)), color=ps.GREEN,
-        edgecolor="white", linewidth=0.2, label=f"all genes ({len(all_log):,})")
+        linewidth=0, label=f"all genes ({len(all_log):,})")
 ax.hist(dmr_log, bins=bins, weights=np.full(len(dmr_log), 100 / len(dmr_log)), color=ps.LIGHT, alpha=0.75,
-        edgecolor="white", linewidth=0.2, label=f"with DMRs in any comparison ({len(dmr_log):,})")
+        linewidth=0, label=f"with DMRs in any comparison ({len(dmr_log):,})")
 ax.set_xticks([2, 3, 4, 5], ["0.1", "1", "10", "100"])   # log10(bp) -> kb
 ax.set_xlabel("Gene length (kb)")
 ax.set_ylabel("Genes (%)")

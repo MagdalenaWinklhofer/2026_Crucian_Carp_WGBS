@@ -1,7 +1,7 @@
 """Define promoter, gene body, exon and intron regions from the GTF.
 
 Promoter (upstream of the gene start, strand-aware; config: promoter):
-  gene with a 5' UTR -> 100 bp,  gene without a 5' UTR -> 200 bp
+  gene with a 5' UTR -> promoter.with_utr_bp, gene without -> promoter.without_utr_bp (both 5,000 bp at present)
 Exons = union of the exons of all transcripts (incl. UTR exons); introns = gene body - exons (step 07).
 
 Outputs: promoters.bed, genes.bed, exons.bed (0-based half-open, name = gene_id), gene_regions.tsv (one row per

@@ -30,23 +30,23 @@ summary.drop(columns="tag").to_csv(snakemake.output.tsv, sep="\t", index=False) 
 
 comps = [c for c in ps.COMPARISON_LABELS.values() if c in set(summary.comparison)]
 comps += sorted(set(summary.comparison) - set(comps))
-ps.apply()
+ps.apply(panel=True)
 OUTDIR.mkdir(parents=True, exist_ok=True)
 for tag in tile_sorted(set(summary.tag) & set(snakemake.params.plot_tiles)):  # noqa: F821
     s = summary[(summary.tag == tag) & (summary.direction == "all")]
-    fig, ax = plt.subplots(figsize=ps.cm(7.4, 4))
+    fig, ax = plt.subplots(figsize=ps.cm(6.3, 4))
     width = 0.8 / len(comps)
     for i, (comp, col) in enumerate(zip(comps, [ps.MID, ps.LIGHT, ps.PALE])):
         sc = s[s.comparison == comp].set_index("region").reindex(CATS)
         x = np.arange(len(CATS)) + (i - (len(comps) - 1) / 2) * width
-        ax.bar(x, sc.n_dmr, width=width, color=col, edgecolor="white", linewidth=0.5,
-               label=f"{comp} (n = {int(sc.n_dmr.sum()):,})")
+        ax.bar(x, sc.n_dmr, width=width, color=col, linewidth=0,
+               label=f"{comp} ({int(sc.n_dmr.sum()):,})")   # short: G is 6.3 cm wide (H next to it)
         for xi, n, p in zip(x, sc.n_dmr, sc.percent):
             # count in black on the bar, percentage in grey directly above it (offset = measured count length)
             t = ax.text(xi, n, f" {n:,}", rotation=90, ha="center", va="bottom", size=8)
             length_pt = t.get_window_extent(fig.canvas.get_renderer()).height * 72 / fig.dpi
             ax.annotate(f" ({p:.0f}%)", (xi, n), xytext=(0, length_pt), textcoords="offset points",
-                        rotation=90, ha="center", va="bottom", size=8, color="grey")
+                        rotation=90, ha="center", va="bottom", size=8, color="dimgrey")
     ax.set_xticks(np.arange(len(CATS)), [c.capitalize() for c in CATS])
     ax.tick_params(axis="x", length=0)
     ax.set_ylabel("Number of DMRs")

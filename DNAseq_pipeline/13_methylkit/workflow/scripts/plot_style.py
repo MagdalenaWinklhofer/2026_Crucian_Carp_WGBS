@@ -45,12 +45,20 @@ def _register_font():
     return bool(files)
 
 
-def apply():
+def apply(panel=False):
+    """panel=True: overview panels (01-11): grid lines kept but no white plot area (transparent; the overview page
+    makes the figure background transparent too, so the panel tint shows through), grid, frame and ticks a little
+    darker so they stay visible on the tint; bars without edges. Otherwise seaborn whitegrid (staircase, heatmaps)."""
     rc = {"axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8,
           "legend.fontsize": 8, "legend.title_fontsize": 8, "axes.titlesize": 8,
           "svg.fonttype": "none"}
     if _register_font():
         rc.update({"font.family": "sans-serif", "font.sans-serif": [FONT, "DejaVu Sans"]})
+    if panel:
+        rc.update({"axes.facecolor": "none", "grid.color": "0.72", "grid.linewidth": 0.5, "patch.edgecolor": "none",
+                   "axes.edgecolor": "0.3", "axes.linewidth": 0.6, "xtick.bottom": True, "ytick.left": True,
+                   "xtick.color": "0.15", "ytick.color": "0.15", "xtick.major.size": 2, "ytick.major.size": 2,
+                   "xtick.major.width": 0.6, "ytick.major.width": 0.6})
     sns.set_theme(style="whitegrid", context="paper", rc=rc)
 
 
@@ -84,7 +92,7 @@ ROW1_MARGIN_BOTTOM, ROW1_MARGIN_TOP = ROW_MARGIN_BOTTOM + 0.35, ROW_MARGIN_TOP
 
 # overview background tints: panels counting DMR tiles vs. panels counting genes
 TILE_BG = "#ECECEA"   # light warm grey
-GENE_BG = "#E8DCD0"   # pastel brown (not green: green is used for all genes / DEGs inside the panels)
+GENE_BG = "#F6F0EA"   # very faint pastel brown (not green: green is used for all genes / DEGs inside the panels)
 
 # last overview row (hyper/hypo + methylation-vs-expression scatter): room for x title below, legend + titles above
 ROW4_MARGIN_BOTTOM, ROW4_MARGIN_TOP = 0.95, 1.0

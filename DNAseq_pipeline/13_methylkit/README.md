@@ -77,16 +77,16 @@ paths to the other DNAseq/RNAseq folders are set in `config/config.yaml`.
     ├── 02_promoter_rules/        panel B  + promoters, gene bodies, exons (02a)
     ├── 03_dmr_tiles_genes/       panel C  + DMR-gene pairs (03a)
     ├── 04_dmrs_per_gene/         panel D
-    ├── 05_venn_dmr_genes/        panel E
+    ├── 05_venn_dmr_genes/        panels E and H (Venn per gene region)
     ├── 06_gene_length_dmr/       panel F
     ├── 07_dmr_region_bars/       panel G  + DMR annotation (07a)
-    ├── 08_dmr_patterns_upset/    panel H  + tile methylation, patterns, replicate check (08a, 08b)
+    ├── 08_dmr_patterns_upset/    UpSet (not on the overview) + tile methylation, patterns, replicate check (08a, 08b)
     ├── 09_venn_dmr_vs_deg/       panel I  + DMR vs DEG tables (09a)
     ├── 10_hyper_hypo/            panel J
     ├── 11_scatter_dmr_vs_deg/    panel K
-    ├── 12_heatmap_whole_gene/    expression heatmap, DMR anywhere in the gene
+    ├── 12_heatmap_whole_gene/    expression heatmaps, DMR anywhere in the gene (DMR + DEG genes; all DMR genes, 12b)
     ├── 13_heatmap_promoter/      expression heatmap, promoter DMR, quadrant in K
-    ├── 14_staircase/             CpG staircase + promoter gene annotation, CpG tables (14a-c)
+    ├── 14_staircase/             CpG staircase + promoter gene annotation, CpG tables (14a-d)
     └── 00_plot_overview/         overview page (panels A-K)
 ```
 
@@ -119,7 +119,7 @@ names, not checked. The comparison prefix gives the direction: `AvsN` = A − N 
 ## 4 Pipeline steps
 
 Every `results/NN_*` folder holds **exactly one plot** (PNG + SVG) and the tables that plot is built on. Steps
-**01–11 are the overview panels**: the folder number is the panel letter (01 = A, 02 = B … 11 = K). **12** and
+**01–11 are the overview panels**: up to 07 the folder number is the panel letter (01 = A … 07 = G); H is the second figure of step 05 (Venn per gene region, next to G); the UpSet plot of 08 is not on the page, so 09–11 are I–K. **12** and
 **13** are the expression heatmaps (whole gene / promoter), **14** the CpG staircase, **00** the overview page
 (runs last). Scripts are numbered like their folder, with a letter in run order where a folder has several
 (`02a_gene_regions.py` makes the tables, `02b_promoter_rules.py` the plot). A table that several plots use sits
@@ -137,15 +137,15 @@ sizes. The staircase figure (14) always shows the DMR tiles of both sizes.
 | 02 | B | `promoter_rules` | `promoter_rules.png/.svg` | genes with / without 5′ UTR, each with a 5,000 bp promoter; tables: gene regions (02a, below) |
 | 03 | C | `dmr_tiles_genes` | `dmr_tiles_genes_<tiles>.png/.svg` | DMR tiles per comparison and the genes they belong to (e.g. 2,410 tiles → 1,321 genes, N to A, 300 bp); also `dmr_tiles_genes.tsv`; tables: DMR–gene pairs (03a, below) |
 | 04 | D | `dmrs_per_gene` | `dmrs_per_gene_<tiles>.png/.svg` | genes per number of DMRs per gene, every value from 1 to the maximum, one bar per comparison (log y) |
-| 05 | E | `venn_dmr_genes` | `venn_dmr_genes_<tiles>.png/.svg` | Venn of the genes with DMRs between the three comparisons |
+| 05 | E, H | `venn_dmr_genes` | `venn_dmr_genes_<tiles>.png/.svg` (E); `venn_dmr_genes_regions_<tiles>.png/.svg` (H) | E: Venn of the genes with DMRs between the three comparisons. H: 2 × 2 grid with one Venn per gene region (genes with a DMR in the promoter / exon / intron of that gene) and a key; shows whether shared genes have their DMRs in the same region |
 | 06 | F | `gene_length_dmr` | `gene_length_dmr_<tiles>.png/.svg` | gene length of all genes (green) and genes with DMRs, each as % of its own genes |
 | 07 | G | `dmr_region_bars` | `dmr_region_bars_<tiles>.png/.svg` | DMRs per region type (promoter / exon / intron / intergenic) with n (%); also `dmr_region_summary.tsv` (all tile sizes, split by hyper/hypo); tables: DMR annotation (07a, below) |
-| 08 | H | `dmr_patterns_upset` | `dmr_patterns_upset_<tiles>.png/.svg` | UpSet plot of DMR tiles per combination of comparisons; tables: tile methylation and patterns (08a, 08b, below). Two-comparison bars are named by pattern with the shared group in brackets: mid = all 4 replicates of the shared group move in the same direction, light = ≤ 3 of 4, pale = directions that do not fit the pattern; grey bars (1 or 3 comparisons) are not checked |
+| 08 | – | `dmr_patterns_upset` | `dmr_patterns_upset_<tiles>.png/.svg` | UpSet plot of DMR tiles per combination of comparisons; tables: tile methylation and patterns (08a, 08b, below). Two-comparison bars are named by pattern with the shared group in brackets: mid = all 4 replicates of the shared group move in the same direction, light = ≤ 3 of 4, pale = directions that do not fit the pattern; grey bars (1 or 3 comparisons) are not checked |
 | 09 | I | `venn_dmr_vs_deg` | `venn_dmr_vs_deg_<tiles>.png/.svg` | genes with DMRs vs DEGs per comparison; top = DMR anywhere in the gene, bottom = DMR in the promoter; tables: DMR vs DEG (09a, below) |
 | 10 | J | `hyper_hypo` | `hyper_hypo_<tiles>.png/.svg` | hyper- vs hypomethylated gene-associated DMR tiles |
 | 11 | K | `scatter_dmr_vs_deg` | `scatter_dmr_vs_deg_<tiles>.png/.svg` | methylation difference vs log2FC of the DMR–DEG pairs of step 09a (one point per DMR and gene; marker = promoter / exon / intron); inverse promoter genes labelled |
 
-Panels D, E, F, I and J count genes with a DMR in their promoter, an exon or an intron (DMR–gene pairs, 03a);
+Panels D, E, F, H, I and J count genes with a DMR in their promoter, an exon or an intron (DMR–gene pairs, 03a);
 C and G count DMR tiles of any region. The table steps of the panel folders follow.
 
 ### 02a `gene_regions`: promoters and gene regions (in `02_promoter_rules/`)
@@ -232,9 +232,9 @@ Every gene that has a DMR and is a DEG in the same comparison gets a functional 
 | `promoter_dmr_deg_genes.xlsx` | `promoter_genes` (one row per gene), `promoter_details` (per DMR), `all_dmr_deg_genes` (DMR in any region), `README` |
 | `staircase_targets.tsv` | promoter DMR + DEG genes with **inverse** methylation/expression; regions and tiles for the staircase |
 
-### 14b–d `extract_cpgs` + `extract_bedgraph_cpgs` + `cpg_staircase`: CpG staircase plots with expression
+### 14b–e `extract_cpgs` + `extract_bedgraph_cpgs` + `extract_sample_coverage` + `cpg_staircase`: CpG staircase plots with expression
 
-**Scripts:** `14b_extract_cpgs.py`, `14c_extract_bedgraph_cpgs.py`, `14d_cpg_staircase.py`
+**Scripts:** `14b_extract_cpgs.py`, `14c_extract_bedgraph_cpgs.py`, `14d_extract_sample_coverage.py`, `14e_cpg_staircase.py`
 
 - **`extract_cpgs`** takes the significant CpGs of all three comparisons from the methylKit sites files
   (`data/*_p20_q05_sites.txt`) that lie in the target regions (`cpg_sites_targets.tsv`).
@@ -242,6 +242,9 @@ Every gene that has a DMR and is a DEG in the same comparison gets a functional 
   (`data/{N,A,R}_pooled_mergedCpG.bedGraph`) and computes the methylation difference per comparison
   (coverage-weighted: methylated / all reads, later minus earlier condition). A CpG is kept for a comparison if
   both conditions have ≥ `staircase_min_coverage` reads (`cpg_all_targets.tsv`).
+- **`extract_sample_coverage`** takes the reads of every CpG in the target regions from the 12 per-sample
+  bedGraphs (`cpg_bedgraph_dir`; `cpg_coverage_per_sample.tsv`). The coverage pages show the **mean reads per
+  sample** in each condition (a sample without the CpG counts as 0), not the pooled sum.
 - **`cpg_staircase`** draws one row per gene:
   - **left:** methylation difference (`meth.diff`, %) of each significant CpG as a stem, coloured by
     comparison (N to A, N to R, A to R; colours as in the heatmaps 12, 13). All other covered CpGs of the
@@ -267,7 +270,9 @@ The window spans all promoter DMR tiles of the gene, from both tile sizes. When 
 |---|---|
 | `cpg_sites_targets.tsv` | significant CpGs per target gene and comparison (chr, start, strand, meth.diff, qvalue) |
 | `cpg_all_targets.tsv` | all covered CpGs per target gene and comparison from the bedGraphs (chr, start, meth.diff, cov1, cov2) |
+| `cpg_coverage_per_sample.tsv` | reads per CpG and sample in the target regions (gene_id, start, sample, condition, cov) |
 | `staircase_tmm_inverse_promoter_genes.png/.svg` | figure |
+| `staircase_tmm_inverse_promoter_genes_tracks_coverage_p1/p2.png/.svg` | figure with a short coverage track per gene (mean reads per sample); methylation as in the main figure (N, A, R side by side) |
 | `tmm_tukey_inverse_promoter_genes.tsv` | Tukey p-values |
 
 ### 12 `heatmap_whole_gene` and 13 `heatmap_promoter`: expression heatmaps
@@ -293,6 +298,7 @@ same comparison** (DMR–DEG pair sheets of `dmr_vs_deg.xlsx`, 09a), pooled over
 | Output | Content |
 |---|---|
 | `heatmap_whole_gene_<tiles>.png/.svg`, `heatmap_promoter_<tiles>.png/.svg` | figures, 16 cm wide, at most 24.7 cm tall (A4 minus 2.5 cm margins), legend below |
+| `heatmap_all_dmr_genes_<tiles>.png/.svg`, `…_tmm.tsv` (rule `heatmap_all_dmr_genes`, script `12b_heatmap_all_dmr_genes.py`) | expression pattern of **all** genes with a DMR in the promoter, an exon or an intron (any comparison, no DEG filter): z-scored TMM per gene, clustered as above, no gene names and no values in the cells; 12 × 16 cm |
 | `heatmap_*_<tiles>_tmm.tsv` | the plotted TMM values with labels, comparisons (promoter: + `methylation_vs_expression`) |
 
 ### 08a–b `extract_tile_methylation` + `dmr_patterns`: methylation patterns across comparisons (in `08_dmr_patterns_upset/`)
@@ -341,8 +347,8 @@ page, at their original size and as close together as possible. Panels stay vect
 Layout: row 1 A, B, C · row 2 D, E · row 3 F, G · row 4 H, I · row 5 J, K. A, B and C share height and
 vertical margins (`plot_style.ROW1_MARGIN_*`), so their plot frames line up.
 
-**Background tints** show what a panel counts: light grey (`plot_style.TILE_BG`) = DMR tiles (G, H, J), pastel
-brown (`GENE_BG`) = genes (A, B, D, E, F, I, K). Panel C shows both on these two backgrounds and is the key. The
+**Background tints** show what a panel counts: light grey (`plot_style.TILE_BG`) = DMR tiles (G), very faint
+brown (`GENE_BG`) = genes (A, B, D, E, F, H, I, J, K). Panel C shows both on these two backgrounds and is the key. The
 tint is set on the overview page only (`BACKGROUNDS` in `00_plot_overview.py`) as a box with rounded corners, the
 same height for all boxes of a row; the single panel files stay white.
 

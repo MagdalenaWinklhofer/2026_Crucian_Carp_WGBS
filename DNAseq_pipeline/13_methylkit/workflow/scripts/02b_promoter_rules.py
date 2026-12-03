@@ -17,7 +17,7 @@ summary["has_utr"] = summary.has_utr.astype(str).str.lower() == "true"
 # left to right: with, without 5' UTR (reindex, not .loc: .loc[[True, False]] is read as a boolean row mask)
 n_genes = summary.set_index("has_utr").n_genes.reindex([True, False], fill_value=0).astype(int)
 
-ps.apply()
+ps.apply(panel=True)
 fig, ax = plt.subplots(figsize=ps.cm(4.2, 4.35))
 x = np.arange(2)
 ax.bar(x, n_genes, color=[ps.LIGHT, ps.MID], width=0.6)

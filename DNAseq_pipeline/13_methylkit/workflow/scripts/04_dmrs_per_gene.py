@@ -18,14 +18,14 @@ pairs = load_pairs(snakemake.input.pairs, snakemake.params.names)  # noqa: F821
 COMPS = [c for c in ps.COMPARISON_LABELS if c in pairs]
 per_gene = {c: pairs[c].groupby("gene_id").size() for c in COMPS}
 
-ps.apply()
+ps.apply(panel=True)
 fig, ax = plt.subplots(figsize=ps.cm(12.2, 4.35))   # + Venn of genes with DMRs (05, 3.6 cm) = page width
 mx = max(p.max() for p in per_gene.values())
 x, bw = np.arange(1, mx + 1), 0.8 / len(COMPS)
 for i, (c, col) in enumerate(zip(COMPS, [ps.MID, ps.LIGHT, ps.PALE])):
     k = per_gene[c].value_counts().reindex(x, fill_value=0)
     xs = x + (i - (len(COMPS) - 1) / 2) * bw
-    ax.bar(xs, k.values, width=bw, color=col, edgecolor="white", linewidth=0.5,
+    ax.bar(xs, k.values, width=bw, color=col, linewidth=0,
            label=f"{ps.COMPARISON_LABELS[c]} (n = {len(per_gene[c]):,})")
     for xi, n in zip(xs, k.values):
         ax.text(xi, max(n, 1), f" {n:,}", rotation=90, ha="center", va="bottom", size=8)

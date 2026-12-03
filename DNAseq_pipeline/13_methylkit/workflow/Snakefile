@@ -39,8 +39,10 @@ rule all:
         "results/14_staircase/promoter_dmr_deg_genes.xlsx",
         "results/14_staircase/staircase_tmm_inverse_promoter_genes.png",
         expand("results/12_heatmap_whole_gene/heatmap_whole_gene_{tiles}.png", tiles=PLOT_TILES),
+        expand("results/12_heatmap_whole_gene/heatmap_all_dmr_genes_{tiles}.png", tiles=PLOT_TILES),
         expand("results/13_heatmap_promoter/heatmap_promoter_{tiles}.png", tiles=PLOT_TILES),
         "results/08_dmr_patterns_upset/pattern_summary.tsv",
+        expand("results/08_dmr_patterns_upset/dmr_patterns_upset_{tiles}.svg", tiles=PLOT_TILES),   # not on the overview
 
 
 # 01 = panel A: gene length distribution of all genes (+ gene length table) -------------------------------------
@@ -150,6 +152,8 @@ rule venn_dmr_genes:
     output:
         "results/05_venn_dmr_genes/venn_dmr_genes_{tiles}.png",
         "results/05_venn_dmr_genes/venn_dmr_genes_{tiles}.svg",
+        "results/05_venn_dmr_genes/venn_dmr_genes_regions_{tiles}.png",   # promoter / exon / intron side by side
+        "results/05_venn_dmr_genes/venn_dmr_genes_regions_{tiles}.svg",
     params:
         names=lambda w: names_for_tile(w.tiles),
         outdir="results/05_venn_dmr_genes",
@@ -334,6 +338,23 @@ rule heatmap_whole_gene:
         "scripts/12_heatmap_whole_gene.py"
 
 
+# 12b: expression pattern of all genes with DMRs (no DEG filter, no gene names) --------------------------------
+rule heatmap_all_dmr_genes:
+    input:
+        pairs=pairs_for_tile,
+        counts=config["expression"]["counts"],
+    output:
+        png="results/12_heatmap_whole_gene/heatmap_all_dmr_genes_{tiles}.png",
+        svg="results/12_heatmap_whole_gene/heatmap_all_dmr_genes_{tiles}.svg",
+        tsv="results/12_heatmap_whole_gene/heatmap_all_dmr_genes_{tiles}_tmm.tsv",
+    params:
+        names=lambda w: names_for_tile(w.tiles),
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/12b_heatmap_all_dmr_genes.py"
+
+
 # 13: expression heatmap of DMR + DEG genes, DMR in the promoter (+ quadrant in scatter K) ------------------------
 rule heatmap_promoter:
     input:
@@ -388,22 +409,43 @@ rule extract_bedgraph_cpgs:
         "scripts/14c_extract_bedgraph_cpgs.py"
 
 
+rule extract_sample_coverage:
+    input:
+        targets="results/14_staircase/staircase_targets.tsv",
+    output:
+        tsv="results/14_staircase/cpg_coverage_per_sample.tsv",   # reads per CpG and sample (coverage track)
+    threads: 8
+    conda:
+        "envs/python.yaml"
+    script:
+        "scripts/14d_extract_sample_coverage.py"
+
+
 rule cpg_staircase:
     input:
         targets="results/14_staircase/staircase_targets.tsv",
         cpg="results/14_staircase/cpg_sites_targets.tsv",
         cpg_all="results/14_staircase/cpg_all_targets.tsv",
+        sample_cov="results/14_staircase/cpg_coverage_per_sample.tsv",
         counts=config["expression"]["counts"],
     output:
         "results/14_staircase/staircase_tmm_inverse_promoter_genes.png",
         "results/14_staircase/staircase_tmm_inverse_promoter_genes.svg",
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes_tracks.png",   # one track per condition
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes_tracks.svg",
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes_tracks_coverage_p1.png",   # combined + mean coverage, 2 pages
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes_tracks_coverage_p1.svg",
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes_tracks_coverage_p2.png",
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes_tracks_coverage_p2.svg",
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes_coverage_onepage.png",   # all genes, one A4 page
+        "results/14_staircase/staircase_tmm_inverse_promoter_genes_coverage_onepage.svg",
         "results/14_staircase/tmm_tukey_inverse_promoter_genes.tsv",
     params:
         outdir="results/14_staircase",
     conda:
         "envs/python.yaml"
     script:
-        "scripts/14d_cpg_staircase.py"
+        "scripts/14e_cpg_staircase.py"
 
 
 # 00: overview page (runs last) - the panel SVGs of 01-11 on one A4 page per plotted tile size.
@@ -415,9 +457,9 @@ rule plot_overview:
         tiles_genes="results/03_dmr_tiles_genes/dmr_tiles_genes_{tiles}.svg",
         genes_with_dmr="results/04_dmrs_per_gene/dmrs_per_gene_{tiles}.svg",
         venn_dmr_genes="results/05_venn_dmr_genes/venn_dmr_genes_{tiles}.svg",
+        venn_regions="results/05_venn_dmr_genes/venn_dmr_genes_regions_{tiles}.svg",   # H: Venn per gene region
         gene_length="results/06_gene_length_dmr/gene_length_dmr_{tiles}.svg",
         region_bars="results/07_dmr_region_bars/dmr_region_bars_{tiles}.svg",
-        dmr_patterns="results/08_dmr_patterns_upset/dmr_patterns_upset_{tiles}.svg",
         venn_dmr_deg="results/09_venn_dmr_vs_deg/venn_dmr_vs_deg_{tiles}.svg",
         hyper_hypo="results/10_hyper_hypo/hyper_hypo_{tiles}.svg",
         scatter_dmr_deg="results/11_scatter_dmr_vs_deg/scatter_dmr_vs_deg_{tiles}.svg",

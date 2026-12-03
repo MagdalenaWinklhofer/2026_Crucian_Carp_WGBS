@@ -42,7 +42,7 @@ for cb in combos:
 agree, rest, odd, unchecked = map(np.array, zip(*bars))
 tot = agree + rest + odd + unchecked
 
-ps.apply()
+ps.apply(panel=True)
 # fixed layout (cm): the bar frame has the same top margin and height as the DMR region bars next to it on
 # the overview page (ps.fix_axes margins of a 4 cm panel), the dot matrix directly below it
 W, H, LEFT, RIGHT, MATRIX_H, GAP = 8.45, 4.45, 1.7, 0.1, 0.95, 0.05
@@ -62,7 +62,7 @@ for xi, n in zip(x, tot):
 for xi, n, name in zip(x, tot, names):
     if name:
         ax.annotate(name.replace(" (", "\n("), (xi, n), xytext=(0, 30 if name.startswith("persistent") else 10),
-                    textcoords="offset points", ha="center", va="bottom", size=8, color="grey",
+                    textcoords="offset points", ha="center", va="bottom", size=8, color="dimgrey",
                     linespacing=0.9)
 ax.set_xticks([])
 ax.set_xlim(-0.6, len(combos) - 0.4)

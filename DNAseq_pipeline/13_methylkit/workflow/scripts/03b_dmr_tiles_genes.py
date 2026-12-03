@@ -26,7 +26,7 @@ for tsv, pairs, name in zip(snakemake.input.tsv, snakemake.input.pairs, snakemak
 summary = pd.DataFrame(rows)
 summary.to_csv(OUTDIR / "dmr_tiles_genes.tsv", sep="\t", index=False)
 
-ps.apply()
+ps.apply(panel=True)
 COLS = [ps.MID, ps.LIGHT, ps.PALE]   # comparison colours as in the region bars (07) and DMRs per gene (04)
 for tile, d in summary[summary.tiles.isin(snakemake.params.plot_tiles)].groupby("tiles"):  # noqa: F821
     d = d.set_index("comparison").reindex([c for c in ps.COMPARISON_LABELS if c in set(d.comparison)])
@@ -38,7 +38,7 @@ for tile, d in summary[summary.tiles.isin(snakemake.params.plot_tiles)].groupby(
         ax.axvspan(g - 0.5, g + 0.5, color=bg, lw=0, zorder=0)
         for i, (comp, n) in enumerate(d[col].items()):
             xi = g + (i - (len(d) - 1) / 2) * bw
-            ax.bar(xi, n, width=bw, color=COLS[i], edgecolor="white", linewidth=0.5, zorder=2,
+            ax.bar(xi, n, width=bw, color=COLS[i], linewidth=0, zorder=2,
                    label=ps.COMPARISON_LABELS[comp] if g == 0 else None)
             ax.text(xi, n, f" {n:,}", rotation=90, ha="center", va="bottom", size=8, zorder=3)
     ax.annotate("", xy=(0.59, d.dmr_tiles.max() * 0.7), xytext=(0.41, d.dmr_tiles.max() * 0.7),

@@ -8,7 +8,8 @@ Genes: a DMR and DEG in the same comparison (DMR-DEG pair sheets of step 09a), p
                      left / lower right in the scatter, panel K); same direction = more and more, or less and less
                      (upper right / lower left); mixed = the gene's promoter DMRs / comparisons disagree.
                      Colours: inverse dark brown, same direction light grey, mixed light tan.
-Rows z-scored per gene, labelled with the SwissProt symbol. Row colours: comparison (N to A has priority, as in the
+Rows z-scored per gene, labelled with the SwissProt symbol; genes clustered, samples in the fixed order N, A, R
+(eu.SAMPLE_ORDER, same in all heatmaps). Row colours: comparison (N to A has priority, as in the
 notebook). Sample labels coloured by sex (black = male, red = female).
 """
 from pathlib import Path
@@ -61,7 +62,8 @@ def make(xlsx, tile, region, cfg, out_png, out_svg, out_tsv):
     H = min(H_MAX, 0.4 * len(expr) + 6.5)
     g = sns.clustermap(expr, cmap="vlag", z_score=0, figsize=ps.cm(W, H), cbar_pos=(0.9, 0.1, 0.02, 0.1),
                        cbar_kws={}, xticklabels=True, yticklabels=True, annot=True, fmt=".1f",
-                       annot_kws={"fontsize": 6}, row_cluster=len(expr) > 1, col_cluster=True,
+                       annot_kws={"fontsize": 6}, row_cluster=len(expr) > 1,
+                       col_cluster=False,   # samples in the fixed order N, A, R (eu.SAMPLE_ORDER), as in 12b
                        dendrogram_ratio=(0.08, 0.05), colors_ratio=0.015, row_colors=rows)
     bottom_cm, right_cm = 4.6 if region == "promoter" else 4.2, 3.3
     g.gs.update(left=0.01, right=1 - right_cm / W, bottom=bottom_cm / H, top=1 - 0.15 / H)
